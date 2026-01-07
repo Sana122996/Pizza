@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>五角大楼披萨指数</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#3b82f6", 
+                        "background-light": "#f3f4f6",
+                        "background-dark": "#05060A", 
+                        "surface-dark": "#12141C", 
+                        "accent-amber": "#F59E0B", 
+                        "accent-red": "#EF4444", 
+                        "accent-green": "#10B981", 
+                        "accent-blue": "#3B82F6", 
+                        "status-closed": "#9CA3AF", 
+                        "status-quiet": "#10B981",
+                        "status-spike": "#DC2626", // Darker red for text/borders
+                        "status-spike-bg": "#FEF2F2",
+                        "chart-bar": "#2563EB",
+                        "chart-bar-active": "#EF4444",
+                    },
+                    fontFamily: {
+                        display: ["'PingFang SC'", "'Noto Sans SC'", "sans-serif"],
+                        body: ["'PingFang SC'", "'Noto Sans SC'", "sans-serif"],
+                        mono: ["'PingFang SC'", "'Noto Sans SC'", "sans-serif"], // Replaced mono with PingFang SC as requested
+                    },
+                    borderRadius: {
+                        DEFAULT: "0.5rem",
+                        'xl': '1rem',
+                        '2xl': '1.5rem',
+                        '3xl': '2rem',
+                    },
+                    boxShadow: {
+                        'glow-red': '0 0 15px rgba(239, 68, 68, 0.3)',
+                        'glow-orange': '0 0 15px rgba(249, 115, 22, 0.3)',
+                        'glow-green': '0 0 15px rgba(16, 185, 129, 0.3)',
+                    }
+                },
+            },
+        };
+</script>
+<style>
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #4B5563;
+        border-radius: 3px;
+    }.pixel-font {
+        font-family: 'PingFang SC', 'Noto Sans SC', sans-serif;
+    }
+    @keyframes grow {
+        from { height: 0; opacity: 0; }
+        to { opacity: 1; }
+    }
+    .bar-animate {
+        animation: grow 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        transform-origin: bottom;
+    }
+    .chart-path-animate {
+        stroke-dasharray: 1000;
+        stroke-dashoffset: 1000;
+        animation: dash 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    @keyframes dash {
+        to { stroke-dashoffset: 0; }
+    }
+    .fade-in-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    @keyframes fadeInUp {
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes border-pulse {
+        0% { border-color: rgba(220, 38, 38, 0.3); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.2); }
+        50% { border-color: rgba(220, 38, 38, 0.8); box-shadow: 0 0 20px 0 rgba(220, 38, 38, 0.4); }
+        100% { border-color: rgba(220, 38, 38, 0.3); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.2); }
+    }
+    @keyframes border-pulse-orange {
+        0% { border-color: rgba(249, 115, 22, 0.3); box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.2); }
+        50% { border-color: rgba(249, 115, 22, 0.8); box-shadow: 0 0 20px 0 rgba(249, 115, 22, 0.4); }
+        100% { border-color: rgba(249, 115, 22, 0.3); box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.2); }
+    }
+    .animate-border-pulse {
+        animation: border-pulse 2s infinite ease-in-out;
+    }
+    .animate-border-pulse-orange {
+        animation: border-pulse-orange 2s infinite ease-in-out;
+    }
+    body {
+      min-height: max(884px, 100dvh);
+    }.bar-tooltip {
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%) translateY(-8px);
+        background-color: rgba(17, 24, 39, 0.9);
+        color: white;
+        padding: 6px 10px;
+        border-radius: 6px;
+        font-size: 10px;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s;
+        z-index: 50;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border: 1px solid rgba(255,255,255,0.1);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .bar-tooltip::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        margin-left: -4px;
+        border-width: 4px;
+        border-style: solid;
+        border-color: rgba(17, 24, 39, 0.9) transparent transparent transparent;
+    }
+    .group\/bar:hover .bar-tooltip,
+    .group\/bar:focus .bar-tooltip {
+        opacity: 1;
+    }
+</style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-gray-900 dark:text-gray-100 font-body min-h-screen antialiased selection:bg-accent-amber selection:text-black font-bold">
+<main class="max-w-md mx-auto min-h-screen bg-white dark:bg-background-dark shadow-2xl overflow-hidden relative pb-20">
+<header class="relative bg-slate-950 text-white overflow-hidden shadow-2xl border-b border-slate-800 z-50">
+<div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(circle at 50% 50%, #3b82f6 1px, transparent 1px); background-size: 24px 24px;"></div>
+<div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-900/95 to-blue-950/30 pointer-events-none"></div>
+<div class="absolute right-[-10%] top-[-10%] w-[60%] h-[150%] opacity-10 pointer-events-none animate-[pulse_4s_infinite]">
+<span class="material-symbols-outlined text-[200px] text-white rotate-12 drop-shadow-lg">local_pizza</span>
+</div>
+<div class="absolute bottom-0 left-0 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/3"></div>
+<div class="relative p-5 pb-6 pt-8 flex flex-col gap-4">
+<div class="flex items-center gap-4">
+<div class="flex flex-col flex-1 min-w-0 justify-center">
+<div class="flex items-center gap-2 mb-0.5">
+<h1 class="text-3xl font-display font-black uppercase tracking-wider text-white whitespace-nowrap overflow-hidden text-ellipsis drop-shadow-md">
+                五角大楼<span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-200 to-blue-400">披萨指数</span>
+</h1>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-blue-500/20 border border-blue-500/40 shrink-0 self-start mt-1">
+<span class="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse"></span>
+<span class="text-[9px] text-blue-300 font-bold tracking-widest uppercase">实时更新</span>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-sm font-black text-green-400 font-mono tracking-wide leading-tight truncate">美东时间2026-01-06 03:59:19</span>
+<span class="text-[10px] font-mono text-slate-400 opacity-80 leading-tight truncate mt-0.5">北京时间2026年01月06日 16时59分19秒</span>
+</div>
+</div>
+</div>
+<div class="bg-gradient-to-r from-orange-500/20 to-red-500/20 border border-orange-500/30 rounded-xl p-3 backdrop-blur-md flex items-center justify-between shadow-lg relative overflow-hidden group mt-1">
+<div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-orange-500/20 flex items-center justify-center border border-orange-500/40 shrink-0">
+<span class="material-symbols-outlined text-accent-amber text-lg animate-[pulse_2s_infinite]">warning</span>
+</div>
+<div>
+<h2 class="text-[9px] font-black uppercase tracking-widest text-orange-200/80 mb-0.5">当前威胁等级</h2>
+<div class="text-lg font-display font-black uppercase text-accent-amber drop-shadow-sm leading-none flex items-center gap-2">
+                    3级戒备等级 <span class="text-xs opacity-70 font-mono align-top text-orange-200/60 font-bold">(PIZZA)</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</header>
+<div class="p-4 space-y-4 relative z-10 -mt-2">
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border-2 border-status-spike animate-border-pulse shadow-glow-red relative group transition-all duration-300 overflow-hidden" x-data="{ expanded: false }">
+<div class="absolute -right-20 -top-20 w-64 h-64 bg-status-spike/10 rounded-full blur-3xl pointer-events-none animate-pulse"></div>
+<div class="flex justify-between items-start mb-5 relative z-10">
+<div class="flex items-center gap-4">
+<div class="relative">
+<img alt="Extreme Pizza Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-lg bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAs0Gssz1ao47cufQkrielT1Ow4tm8LV4GAEKtfUPBr82xjo_4_AZwT5HKLrKjvnCAsCV2yH0P-d9G4bXJJaEZQnkfXYzpNDSF_1C1XNwaFGIoK5XgOpvlSl_dYq5rkkJeTe45ciNeVsLHxKSU7kZ0xJAwS-85BotahMV_pAnDrrDeH5MykMfI99MBPmAg6f4Yyu6N-Ac088sSsELNoGUPcN12-YtLHrK4xxWAWXjH5hZbjHn9-lHYoR61zFymunoAna5pXWjGi3Jw"/>
+<span class="absolute -top-1 -right-1 flex h-3 w-3">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+</span>
+</div>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">至尊披萨</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼0.80km · 五角大楼南侧</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-red-50 dark:bg-red-900/20 text-status-spike hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors" onclick="document.getElementById('chart-ep').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6 relative z-10">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/30 text-status-spike text-xs font-black uppercase tracking-wider border border-red-200 dark:border-red-900/50 shadow-sm animate-pulse">
+<span class="material-symbols-outlined text-sm font-bold mr-1">trending_up</span>
+                    客流激增 133%
+                </span>
+<span class="text-xs font-bold text-status-spike">异常活动检测</span>
+</div>
+<div class="mb-2 relative z-10 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：30%</span><span class="text-gray-400">以往客流：20%</span></div>
+<div class="w-full bg-red-300 dark:bg-red-800/60 rounded-t-sm h-[30%] transition-all duration-200 group-focus/bar:bg-red-500 group-hover/bar:bg-red-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：45%</span><span class="text-gray-400">以往客流：35%</span></div>
+<div class="w-full bg-red-400 dark:bg-red-700/70 rounded-t-sm h-[45%] transition-all duration-200 group-focus/bar:bg-red-500 group-hover/bar:bg-red-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：60%</span><span class="text-gray-400">以往客流：45%</span></div>
+<div class="w-full bg-red-500 dark:bg-red-600/80 rounded-t-sm h-[60%] transition-all duration-200 group-focus/bar:bg-red-500 group-hover/bar:bg-red-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：95%</span><span class="text-gray-400">以往客流：55%</span></div>
+<div class="w-full bg-status-spike rounded-t-sm h-[95%] shadow-[0_0_15px_rgba(239,68,68,0.8)] animate-pulse transition-all duration-200"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：70%</span><span class="text-gray-400">以往客流：50%</span></div>
+<div class="w-full bg-red-600 dark:bg-red-500/90 rounded-t-sm h-[70%] transition-all duration-200 group-focus/bar:bg-red-500 group-hover/bar:bg-red-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：50%</span><span class="text-gray-400">以往客流：40%</span></div>
+<div class="w-full bg-red-400 dark:bg-red-700/60 rounded-t-sm h-[50%] transition-all duration-200 group-focus/bar:bg-red-500 group-hover/bar:bg-red-500"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-red-400/70 font-mono mt-2 px-1 relative z-10">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-ep">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-red-500 font-bold tracking-wide">历史趋势（日数据）</h4>
+<span class="flex items-center gap-1 text-[10px] font-mono bg-red-50 dark:bg-red-900/30 px-3 py-1 rounded-full text-red-600 dark:text-red-400 font-bold">
+<span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span> 实时更新
+                    </span>
+</div>
+<div class="relative h-48 w-full bg-red-50/50 dark:bg-red-900/10 rounded-2xl p-4 border border-red-100 dark:border-red-900/30 overflow-hidden">
+<div class="absolute inset-x-0 top-8 h-px bg-red-200/50 border-dashed border-b border-red-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-red-200/50 border-dashed border-b border-red-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-red-200/50 border-dashed border-b border-red-300/30 w-[90%] mx-auto"></div>
+<svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 50">
+<defs>
+<linearGradient id="grad-red-smooth" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#EF4444;stop-opacity:0.25"></stop>
+<stop offset="100%" style="stop-color:#EF4444;stop-opacity:0.02"></stop>
+</linearGradient>
+</defs>
+<path d="M5,40 C15,40 25,28 35,28 S55,15 65,15 S85,5 95,5 L95,50 L5,50 Z" fill="url(#grad-red-smooth)"></path>
+<path class="chart-path-animate" d="M5,40 C15,40 25,28 35,28 S55,15 65,15 S85,5 95,5" fill="none" stroke="#EF4444" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="5" cy="40" fill="#EF4444" r="1"></circle>
+<circle cx="35" cy="28" fill="#EF4444" r="1"></circle>
+<circle cx="65" cy="15" fill="#EF4444" r="1"></circle>
+<circle cx="95" cy="5" fill="#EF4444" r="1"></circle>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-red-400/80 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-gray-100 dark:border-gray-800 shadow-lg relative group transition-all duration-300" x-data="{ expanded: false }">
+<div class="flex justify-between items-start mb-5">
+<div class="flex items-center gap-4">
+<img alt="Regional Pizza Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-inner bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD_-JazzXufGerw7A7yRlfO9GmWWjYRUvu5zQn3O14Rg8uHEfxTG4GpdPrgkGTUfCFic00WTMYOHzKa8avyv0teTWDpI3O-MwLxZQZj_5NTPcwii5wwRvQsBA-c1JEeg3KAxMULu05wzExr5OYDwpNCAfz6HDeMuQV676u0n28NtCtGm_LFgk23WDcnhXsoZu3POwh8aq_5_7r-mzYBdk85wREsmeDE5M5l3hCyu5UlHxjmT9muNx2dTdun1F89gynqaAdTcIMEoo0"/>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">地区披萨宫</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼1.61km · 阿灵顿</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors" onclick="document.getElementById('chart-rp').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-status-quiet text-xs font-black uppercase tracking-wider border border-emerald-200 dark:border-emerald-900/50">
+<span class="material-symbols-outlined text-sm font-bold mr-1 rotate-180">trending_up</span>
+                    客流较少
+                </span>
+<span class="text-xs font-bold text-gray-400">订单量低于平均水平</span>
+</div>
+<div class="mb-2 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：30%</span><span class="text-gray-400">以往客流：35%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-900/50 rounded-t-sm h-[30%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：20%</span><span class="text-gray-400">以往客流：25%</span></div>
+<div class="w-full bg-emerald-200 dark:bg-emerald-800/40 rounded-t-sm h-[20%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：15%</span><span class="text-gray-400">以往客流：20%</span></div>
+<div class="w-full bg-emerald-200 dark:bg-emerald-800/30 rounded-t-sm h-[15%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：25%</span><span class="text-gray-400">以往客流：30%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-800/40 rounded-t-sm h-[25%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：30%</span><span class="text-gray-400">以往客流：25%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-900/50 rounded-t-sm h-[30%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：10%</span><span class="text-gray-400">以往客流：15%</span></div>
+<div class="w-full bg-emerald-100 dark:bg-emerald-900/20 rounded-t-sm h-[10%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-gray-400 font-mono mt-2 px-1">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-rp">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-emerald-600 font-bold tracking-wide">历史趋势（日数据）</h4>
+<span class="flex items-center gap-1 text-[10px] font-mono bg-emerald-50 dark:bg-emerald-900/30 px-3 py-1 rounded-full text-emerald-600 dark:text-emerald-400 font-bold">
+<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> 实时更新
+                    </span>
+</div>
+<div class="relative h-48 w-full bg-emerald-50/50 dark:bg-emerald-900/10 rounded-2xl p-4 border border-emerald-100 dark:border-emerald-900/30 overflow-hidden">
+<div class="absolute inset-x-0 top-8 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 50">
+<defs>
+<linearGradient id="grad-green-smooth" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#10B981;stop-opacity:0.25"></stop>
+<stop offset="100%" style="stop-color:#10B981;stop-opacity:0.02"></stop>
+</linearGradient>
+</defs>
+<path d="M5,35 C15,35 25,38 35,38 S55,36 65,36 S85,35 95,35 L95,50 L5,50 Z" fill="url(#grad-green-smooth)"></path>
+<path class="chart-path-animate" d="M5,35 C15,35 25,38 35,38 S55,36 65,36 S85,35 95,35" fill="none" stroke="#10B981" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="5" cy="35" fill="#10B981" r="1"></circle>
+<circle cx="35" cy="38" fill="#10B981" r="1"></circle>
+<circle cx="65" cy="36" fill="#10B981" r="1"></circle>
+<circle cx="95" cy="35" fill="#10B981" r="1"></circle>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-emerald-600/80 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border-2 border-orange-500 animate-border-pulse-orange shadow-glow-orange relative group transition-all duration-300 overflow-hidden" x-data="{ expanded: false }">
+<div class="absolute -right-20 -top-20 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none animate-pulse"></div>
+<div class="flex justify-between items-start mb-5 relative z-10">
+<div class="flex items-center gap-4">
+<div class="relative">
+<img alt="We the Pizza Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-lg bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCT1DrAE3XiQDtqH5-bRhIKYJYaf8BCzlLyLwMysXbv9tSuTwd7PsN_PxM_D3GeWEvZZ1GkJx59YUc4uZ5JRueYQTlcHbZ3MRoSifw4H2viD_SYWJ4ghGjZU4sNzKDsrMcEHvo4a9gZ-lLcPf9EckAVYbppk4IsHIp_zGnVVQXI-3cHyjwm3mJOBJZ_4fbciMh6lGhRWhSVkzUj2oy1TwEwlnNXAS8MLFVWKUJ1NoOPNINcEog-N3VavsnSrb_4FSTwvinzxiqGCkM"/>
+<span class="absolute -top-1 -right-1 flex h-3 w-3">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-300 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-3 w-3 bg-orange-400"></span>
+</span>
+</div>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">We the Pizza</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼1.61km · 水晶城</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-600 hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-colors" onclick="document.getElementById('chart-wp').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6 relative z-10">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 text-xs font-black uppercase tracking-wider border border-orange-200 dark:border-orange-900/50 shadow-sm animate-pulse">
+<span class="material-symbols-outlined text-sm font-bold mr-1">trending_up</span>
+                    客流激增 112%
+                </span>
+<span class="text-xs font-bold text-orange-600/80">高度活跃</span>
+</div>
+<div class="mb-2 relative z-10 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：25%</span><span class="text-gray-400">以往客流：20%</span></div>
+<div class="w-full bg-orange-300 dark:bg-orange-800/60 rounded-t-sm h-[25%] transition-all duration-200 group-focus/bar:bg-orange-500 group-hover/bar:bg-orange-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：40%</span><span class="text-gray-400">以往客流：30%</span></div>
+<div class="w-full bg-orange-400 dark:bg-orange-700/70 rounded-t-sm h-[40%] transition-all duration-200 group-focus/bar:bg-orange-500 group-hover/bar:bg-orange-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：55%</span><span class="text-gray-400">以往客流：45%</span></div>
+<div class="w-full bg-orange-500 dark:bg-orange-600/80 rounded-t-sm h-[55%] transition-all duration-200 group-focus/bar:bg-orange-500 group-hover/bar:bg-orange-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：90%</span><span class="text-gray-400">以往客流：50%</span></div>
+<div class="w-full bg-orange-600 dark:bg-orange-500 rounded-t-sm h-[90%] shadow-[0_0_15px_rgba(249,115,22,0.6)] animate-pulse transition-all duration-200"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：75%</span><span class="text-gray-400">以往客流：50%</span></div>
+<div class="w-full bg-orange-600 dark:bg-orange-500/90 rounded-t-sm h-[75%] transition-all duration-200 group-focus/bar:bg-orange-500 group-hover/bar:bg-orange-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：45%</span><span class="text-gray-400">以往客流：35%</span></div>
+<div class="w-full bg-orange-400 dark:bg-orange-700/60 rounded-t-sm h-[45%] transition-all duration-200 group-focus/bar:bg-orange-500 group-hover/bar:bg-orange-500"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-orange-400/70 font-mono mt-2 px-1 relative z-10">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-wp">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-orange-500 font-bold tracking-wide">历史趋势（日数据）</h4>
+<span class="flex items-center gap-1 text-[10px] font-mono bg-orange-50 dark:bg-orange-900/30 px-3 py-1 rounded-full text-orange-600 dark:text-orange-400 font-bold">
+<span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span> 实时更新
+                    </span>
+</div>
+<div class="relative h-48 w-full bg-orange-50/50 dark:bg-orange-900/10 rounded-2xl p-4 border border-orange-100 dark:border-orange-900/30 overflow-hidden">
+<div class="absolute inset-x-0 top-8 h-px bg-orange-200/50 border-dashed border-b border-orange-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-orange-200/50 border-dashed border-b border-orange-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-orange-200/50 border-dashed border-b border-orange-300/30 w-[90%] mx-auto"></div>
+<svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 50">
+<defs>
+<linearGradient id="grad-orange-smooth" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#F97316;stop-opacity:0.25"></stop>
+<stop offset="100%" style="stop-color:#F97316;stop-opacity:0.02"></stop>
+</linearGradient>
+</defs>
+<path d="M5,30 C15,30 25,15 35,15 S55,20 65,20 S85,10 95,10 L95,50 L5,50 Z" fill="url(#grad-orange-smooth)"></path>
+<path class="chart-path-animate" d="M5,30 C15,30 25,15 35,15 S55,20 65,20 S85,10 95,10" fill="none" stroke="#F97316" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="5" cy="30" fill="#F97316" r="1"></circle>
+<circle cx="35" cy="15" fill="#F97316" r="1"></circle>
+<circle cx="65" cy="20" fill="#F97316" r="1"></circle>
+<circle cx="95" cy="10" fill="#F97316" r="1"></circle>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-orange-500/80 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-gray-100 dark:border-gray-800 shadow-lg relative group transition-all duration-300 hover:shadow-xl" x-data="{ expanded: false }">
+<div class="flex justify-between items-start mb-5">
+<div class="flex items-center gap-4">
+<img alt="Domino's Pizza Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-inner bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBsd6GywF0toX85HWkb-qKO0-dAwxnByisFo6s-zebk1h3yhFpFdcf7EHNWRa9yYUqdNoxjEiXa2rJMlp7g2-pUcjt5nw6egSEtrDltHAmP4OCdFp2Ip2pCbZQ5ptfFfcFdUnCsAFEsExzyNUURDT7-aJHMMhytf9ahEZLstFvt_eE96KfqNmVZmqciUso69nkfB76xfN6D-Mcgnp3sZAwHzGmWG1grtUri6nXwTwnHKKXh7KNFjH8d2_P3qAwKvy_9tpzMrChUi7s"/>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">达美乐披萨</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼2.25km · 华盛顿特区</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" onclick="document.getElementById('chart-dp').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-status-closed text-xs font-black uppercase tracking-wider border border-gray-200 dark:border-gray-700">
+<span class="w-2 h-2 rounded-full bg-status-closed mr-2"></span>
+                    非营业时段
+                </span>
+<span class="text-xs font-bold text-gray-400">预计 10:00 开门</span>
+</div>
+<div class="mb-2 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 opacity-60 grayscale relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：20%</span><span class="text-gray-400">以往客流：20%</span></div>
+<div class="w-full bg-blue-300 rounded-t-sm h-[20%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：40%</span><span class="text-gray-400">以往客流：35%</span></div>
+<div class="w-full bg-blue-400 rounded-t-sm h-[40%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：60%</span><span class="text-gray-400">以往客流：55%</span></div>
+<div class="w-full bg-blue-500 rounded-t-sm h-[60%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：80%</span><span class="text-gray-400">以往客流：70%</span></div>
+<div class="w-full bg-blue-600 rounded-t-sm h-[80%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：30%</span><span class="text-gray-400">以往客流：25%</span></div>
+<div class="w-full bg-blue-400 rounded-t-sm h-[30%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：10%</span><span class="text-gray-400">以往客流：15%</span></div>
+<div class="w-full bg-blue-200/50 rounded-t-sm h-[10%] transition-all duration-200 group-focus/bar:bg-blue-600 group-hover/bar:bg-blue-600"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-gray-400 font-mono mt-2 px-1">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-dp">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-gray-400 font-bold tracking-wide">历史趋势（日数据）</h4>
+<span class="text-[10px] font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded text-gray-500">过去 4 天</span>
+</div>
+<div class="relative h-48 w-full bg-gray-50/50 dark:bg-gray-900/10 rounded-2xl p-4 border border-gray-100 dark:border-gray-800/50 overflow-hidden">
+<div class="absolute inset-x-0 top-8 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+<svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 50">
+<defs>
+<linearGradient id="grad-gray-smooth" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" style="stop-color:#9CA3AF;stop-opacity:0.25"></stop>
+<stop offset="100%" style="stop-color:#9CA3AF;stop-opacity:0.02"></stop>
+</linearGradient>
+</defs>
+<path d="M5,25 L95,25 L95,50 L5,50 Z" fill="url(#grad-gray-smooth)"></path>
+<path class="chart-path-animate" d="M5,25 L95,25" fill="none" stroke="#9CA3AF" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="5" cy="25" fill="#9CA3AF" r="1"></circle>
+<circle cx="35" cy="25" fill="#9CA3AF" r="1"></circle>
+<circle cx="65" cy="25" fill="#9CA3AF" r="1"></circle>
+<circle cx="95" cy="25" fill="#9CA3AF" r="1"></circle>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-gray-400 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-gray-100 dark:border-gray-800 shadow-lg relative group transition-all duration-300" x-data="{ expanded: false }">
+<div class="flex justify-between items-start mb-5">
+<div class="flex items-center gap-4">
+<img alt="Pizzato Pizza Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-inner bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA4AEl4L8nXMX8XmghWyps_G94-fJLS1iU9wmzufra5EsPMpumC0xkNgHDnA0WQxtLhRPGfKkArNfFzDvrbXUQTvJ0SVaqSiXDT1-bl91jnFKgaP1HwujdTfRlUU92nIrrDSFddDfSEN5Gj98ijhGLmdIQRG675-UTD1B9tt-3KvaUcNTsIPhq-wMXckFSCopiiY8nWUcxl1FWvcnfA0wT8Z8nGUfRDScaCL8iPCOzkvBfQzYvBblF0zW2de-0oJIi2kg9pY2VsUGE"/>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">Pizzato披萨</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼3.54km · 水晶城</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors" onclick="document.getElementById('chart-pp').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-status-quiet text-xs font-black uppercase tracking-wider border border-emerald-200 dark:border-emerald-900/50">
+<span class="material-symbols-outlined text-sm font-bold mr-1 rotate-180">trending_up</span>
+                    客流较少
+                </span>
+<span class="text-xs font-bold text-gray-400">通常此时较忙</span>
+</div>
+<div class="mb-2 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：40%</span><span class="text-gray-400">以往客流：45%</span></div>
+<div class="w-full bg-emerald-400 dark:bg-emerald-900/60 rounded-t-sm h-[40%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：30%</span><span class="text-gray-400">以往客流：35%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-800/50 rounded-t-sm h-[30%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：20%</span><span class="text-gray-400">以往客流：25%</span></div>
+<div class="w-full bg-emerald-200 dark:bg-emerald-800/40 rounded-t-sm h-[20%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：15%</span><span class="text-gray-400">以往客流：20%</span></div>
+<div class="w-full bg-emerald-200 dark:bg-emerald-800/30 rounded-t-sm h-[15%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：25%</span><span class="text-gray-400">以往客流：30%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-800/40 rounded-t-sm h-[25%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：35%</span><span class="text-gray-400">以往客流：40%</span></div>
+<div class="w-full bg-emerald-300 dark:bg-emerald-900/50 rounded-t-sm h-[35%] transition-all duration-200 group-focus/bar:bg-emerald-500 group-hover/bar:bg-emerald-500"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-gray-400 font-mono mt-2 px-1">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-pp">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-emerald-600 font-bold tracking-wide">低活跃度</h4>
+</div>
+<div class="relative h-48 w-full bg-emerald-50/50 dark:bg-emerald-900/10 rounded-2xl p-4 border border-emerald-100 dark:border-emerald-900/30 overflow-hidden">
+<div class="absolute inset-x-0 top-8 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-emerald-200/50 border-dashed border-b border-emerald-300/30 w-[90%] mx-auto"></div>
+<svg class="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 50">
+<path d="M5,25 C15,28 25,38 35,39 S55,40 65,40 S85,40 95,40 L95,50 L5,50 Z" fill="url(#grad-green-smooth)"></path>
+<path class="chart-path-animate" d="M5,25 C15,28 25,38 35,39 S55,40 65,40 S85,40 95,40" fill="none" stroke="#10B981" stroke-linecap="round" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+<circle cx="5" cy="25" fill="#10B981" r="1"></circle>
+<circle cx="35" cy="39" fill="#10B981" r="1"></circle>
+<circle cx="65" cy="40" fill="#10B981" r="1"></circle>
+<circle cx="95" cy="40" fill="#10B981" r="1"></circle>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-emerald-600/80 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<article class="bg-white dark:bg-surface-dark rounded-2xl p-5 border border-gray-100 dark:border-gray-800 shadow-lg relative group transition-all duration-300" x-data="{ expanded: false }">
+<div class="flex justify-between items-start mb-5">
+<div class="flex items-center gap-4">
+<img alt="Papa John's Logo" class="w-12 h-12 rounded-xl border-2 border-white/10 shadow-inner bg-white p-1 object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCg1Wq9ZlK6piyadDiQhla3x-GxmK6_PyduD9TW1oerZpyopTSRiDyNcD99YgsmZRWxueM3CK6aUYWFJxRHHug1maJiRNxexSNc-2Ec5efaOQTG_vmOxyApz8I1-AVej_BlYOrq9I0jYGw1_lfZYxF_m1Pam6tco1WZ5qZeR7wf2oyfHLuYe1L9pMgDvIQqd139_lRVxmrlwq9GTV9QMuWnj8_bzLB9a5fHsqkp_s3ZmUYvjHNH-UWHF7LnwV2A5ku_KOWGchoZd7k"/>
+<div>
+<h3 class="font-display font-black text-xl tracking-wide text-gray-800 dark:text-gray-100 leading-tight">棒约翰披萨</h3>
+<div class="text-[10px] font-bold text-gray-400 font-mono mt-1">距五角大楼3.70km · 亚历山大</div>
+</div>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" onclick="document.getElementById('chart-pj').classList.toggle('hidden');">
+<span class="material-icons">keyboard_arrow_down</span>
+</button>
+</div>
+<div class="flex items-center gap-3 mb-6">
+<span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-status-closed text-xs font-black uppercase tracking-wider border border-gray-200 dark:border-gray-700">
+<span class="w-2 h-2 rounded-full bg-status-closed mr-2"></span>
+                    非营业时段
+                </span>
+<span class="text-xs font-bold text-gray-400">无数据</span>
+</div>
+<div class="mb-2 select-none">
+<div class="flex justify-between items-end h-16 gap-1 px-1 opacity-40 grayscale relative">
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+<div class="w-full h-full flex items-end group/bar relative outline-none" tabindex="0">
+<div class="bar-tooltip"><span>当前客流：--</span><span class="text-gray-400">以往客流：--</span></div>
+<div class="w-full bg-blue-200/20 rounded-t-sm h-[5%] transition-all duration-200 group-focus/bar:bg-blue-600/50 group-hover/bar:bg-blue-600/50"></div>
+</div>
+</div>
+<div class="flex justify-between text-[10px] text-gray-400 font-mono mt-2 px-1">
+<span class="w-full text-center">00:00</span>
+<span class="w-full text-center">04:00</span>
+<span class="w-full text-center">08:00</span>
+<span class="w-full text-center">12:00</span>
+<span class="w-full text-center">16:00</span>
+<span class="w-full text-center">20:00</span>
+</div>
+</div>
+<div class="hidden mt-6 fade-in-up relative z-10" id="chart-pj">
+<div class="flex justify-between items-center mb-4">
+<h4 class="text-sm text-gray-400 font-bold tracking-wide">无近期活动</h4>
+</div>
+<div class="relative h-48 w-full bg-gray-50/50 dark:bg-gray-900/10 rounded-2xl p-4 border border-gray-100 dark:border-gray-800/50 flex items-center justify-center overflow-hidden">
+<div class="absolute inset-0 flex flex-col justify-between p-4 pointer-events-none opacity-50">
+<div class="absolute inset-x-0 top-8 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 top-24 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+<div class="absolute inset-x-0 bottom-8 h-px bg-gray-200/50 border-dashed border-b border-gray-300/30 w-[90%] mx-auto"></div>
+</div>
+<div class="text-gray-400 font-mono text-xs font-bold z-10 bg-white/50 dark:bg-black/50 px-3 py-1 rounded backdrop-blur-sm">Waiting for Data...</div>
+<svg class="absolute inset-0 w-full h-full overflow-visible opacity-30" preserveAspectRatio="none" viewBox="0 0 100 100">
+<path d="M0,90 L100,90" fill="none" stroke="#9CA3AF" stroke-dasharray="4,4" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+</svg>
+</div>
+<div class="flex justify-between text-xs text-gray-400 font-bold mt-3 px-2">
+<span>1月2日</span>
+<span>1月3日</span>
+<span>1月4日</span>
+<span>1月5日</span>
+</div>
+</div>
+</article>
+<div class="text-center pt-8 pb-4 opacity-50">
+<p class="text-[10px] font-mono text-gray-400 uppercase tracking-widest font-black">Pentagon Pizza Index v2.2</p>
+</div>
+</div>
+</main>
+</body></html>
